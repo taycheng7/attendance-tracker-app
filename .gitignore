@@ -1,0 +1,22 @@
+# OS junk
+Thumbs.db
+ehthumbs.db
+desktop.ini
+.DS_Store
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local Claude Code settings (may contain personal permissions)
+.claude/settings.local.json
+
+# Exported attendance data (contains staff personal information)
+*.csv
+attendance-*.json
+
+# Logs and temp output
+*.log
+node_modules/

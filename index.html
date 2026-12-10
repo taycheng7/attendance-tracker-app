@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff Attendance Tracker</title>
+<style>
+:root{
+  --bg:#f3f5f9; --surface:#ffffff; --text:#1c2331; --muted:#667085; --border:#d9dee8;
+  --accent:#2453c4; --accent-text:#ffffff;
+  --in:#1b7d44; --in-bg:#e3f5ea; --out:#5b6472; --out-bg:#eceff3;
+  --danger:#b42318; --warn:#9a5b00; --radius:12px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12151c; --surface:#1c212b; --text:#e6e9f0; --muted:#98a2b3; --border:#343b48;
+    --accent:#7aa2ff; --accent-text:#0d1220;
+    --in:#5fd08f; --in-bg:#17342a; --out:#a4acba; --out-bg:#2a303b;
+    --danger:#ff8a80; --warn:#f0b04a;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+h1{font-size:1.25rem;margin:0}
+#clock{color:var(--muted);font-variant-numeric:tabular-nums;font-size:.9rem}
+nav{display:flex;gap:4px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;color:var(--muted);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+nav button[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent)}
+main{max-width:960px;margin:0 auto;padding:16px}
+section[hidden],p[hidden]{display:none}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.chip{background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:.9rem}
+.chip strong{font-size:1.05rem}
+ul.list{list-style:none;margin:0;padding:0}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+.row:last-child{border-bottom:0}
+.who{flex:1 1 180px;min-width:0}
+.info{flex:1 1 220px;min-width:0}
+.name{font-weight:600}
+.muted{color:var(--muted);font-size:.9rem}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:600;margin-bottom:4px}
+.badge.in{background:var(--in-bg);color:var(--in)}
+.badge.out{background:var(--out-bg);color:var(--out)}
+.warn{color:var(--warn);font-size:.85rem}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select{font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);max-width:100%}
+input.remark{width:200px}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:600}
+button.danger{color:var(--danger)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,nav button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.form-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.form-row label,dialog label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
+.table-wrap{overflow-x:auto;padding:0}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+td{white-space:nowrap}
+td.remark-cell{white-space:normal;min-width:140px}
+th{font-size:.78rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+.empty{color:var(--muted);padding:16px 0;text-align:center;margin:0}
+.open-flag{color:var(--warn);font-weight:600}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hint{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:10px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+#toast.error{background:var(--danger);color:#fff}
+dialog{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);padding:20px;width:min(420px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog label{margin-bottom:12px}
+dialog input{width:100%}
+dialog h2{margin:0 0 4px;font-size:1.1rem}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+[hidden]{display:none !important}
+.cal-nav{display:flex;align-items:center;gap:8px;justify-content:center}
+.cal-nav strong{min-width:150px;text-align:center}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-head{font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);text-align:center;padding:4px 0}
+button.day{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;min-height:64px;padding:6px;font-size:.8rem;border-radius:8px}
+button.day .num{font-weight:600}
+button.day .hrs{font-size:.72rem;color:var(--muted);overflow-wrap:anywhere}
+button.day.weekend{background:var(--bg)}
+button.day.present{border-color:var(--in)}
+button.day.present .hrs{color:var(--in);font-weight:600}
+button.day.today{box-shadow:inset 0 0 0 2px var(--accent)}
+button.day.future{opacity:.5}
+button.day.selected{outline:3px solid var(--accent);outline-offset:1px}
+.bar{background:var(--out-bg);border-radius:6px;height:10px;min-width:80px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--in)}
+tfoot td{font-weight:600;border-bottom:0}
+@media (max-width:600px){
+  input.remark{width:100%}
+  .actions{width:100%}
+  .actions input.remark{flex:1 1 100%}
+  .form-row input{flex:1 1 100%}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Staff Attendance</h1>
+  <div id="clock" aria-live="off"></div>
+</header>
+<nav aria-label="Sections">
+  <button type="button" data-tab="today" aria-current="page">Today</button>
+  <button type="button" data-tab="daily">Daily</button>
+  <button type="button" data-tab="calendar">Calendar</button>
+  <button type="button" data-tab="summary">Summary</button>
+  <button type="button" data-tab="records">Records</button>
+  <button type="button" data-tab="staff">Staff</button>
+</nav>
+
+<main>
+  <section id="tab-today">
+    <div class="chips">
+      <div class="chip">Clocked in: <strong id="stat-in">0</strong></div>
+      <div class="chip">Clocked out today: <strong id="stat-done">0</strong></div>
+      <div class="chip">Total staff: <strong id="stat-total">0</strong></div>
+    </div>
+    <div class="card">
+      <ul class="list" id="today-list"></ul>
+    </div>
+    <p class="hint">Click <strong>Clock in</strong> or <strong>Clock out</strong>. The optional remark is saved with the record. Times are recorded from this device's clock.</p>
+  </section>
+
+  <section id="tab-daily" hidden>
+    <div class="card">
+      <div class="form-row">
+        <label>Date<input type="date" id="d-date"></label>
+        <button type="button" id="d-today">Today</button>
+      </div>
+    </div>
+    <div class="chips">
+      <div class="chip">Present: <strong id="d-present">0</strong></div>
+      <div class="chip">Absent: <strong id="d-absent">0</strong></div>
+      <div class="chip">Still clocked in: <strong id="d-open">0</strong></div>
+      <div class="chip">Total hours: <strong id="d-hours">0h 00m</strong></div>
+    </div>
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th>Staff</th><th>Status</th><th>First in</th><th>Last out</th><th>Sessions</th><th>Hours</th></tr></thead>
+        <tbody id="daily-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tab-calendar" hidden>
+    <div class="card">
+      <div class="form-row">
+        <label>Employee<select id="c-staff"></select></label>
+        <div class="cal-nav">
+          <button type="button" id="c-prev" aria-label="Previous month">&#8249;</button>
+          <strong id="c-month-label"></strong>
+          <button type="button" id="c-next" aria-label="Next month">&#8250;</button>
+        </div>
+        <button type="button" id="c-today">This month</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cal-grid" id="cal-grid"></div>
+      <p class="empty" id="cal-empty" hidden>Add staff on the Staff tab to see a calendar.</p>
+      <p class="hint" id="cal-month-total"></p>
+    </div>
+    <div class="card" id="cal-detail"></div>
+  </section>
+
+  <section id="tab-summary" hidden>
+    <div class="card">
+      <div class="form-row">
+        <label>Period<select id="s-period">
+          <option value="month">This month</option>
+          <option value="last">Last month</option>
+          <option value="ytd">Year to date</option>
+          <option value="all">All time</option>
+          <option value="custom">Custom range</option>
+        </select></label>
+        <div id="s-custom" class="form-row" hidden>
+          <label>From<input type="date" id="s-from"></label>
+          <label>To<input type="date" id="s-to"></label>
+        </div>
+      </div>
+      <p class="hint" id="s-range"></p>
+    </div>
+    <div class="chips">
+      <div class="chip">Total hours: <strong id="s-total">0h 00m</strong></div>
+      <div class="chip">Avg per attended day: <strong id="s-avg">—</strong></div>
+      <div class="chip">Staff with hours: <strong id="s-people">0</strong></div>
+    </div>
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th>Staff</th><th>Days present</th><th>Sessions</th><th>Total hours</th><th>Avg / day</th><th>Open</th><th>Hours</th></tr></thead>
+        <tbody id="summary-body"></tbody>
+        <tfoot id="summary-foot"></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <section id="tab-records" hidden>
+    <div class="card">
+      <div class="form-row">
+        <label>Staff<select id="f-staff"></select></label>
+        <label>From<input type="date" id="f-from"></label>
+        <label>To<input type="date" id="f-to"></label>
+        <button type="button" id="f-clear">Clear filters</button>
+        <button type="button" id="export-btn">Export CSV</button>
+      </div>
+      <p class="hint" id="records-summary"></p>
+    </div>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th><th>Staff</th><th>Clock in</th><th>Clock out</th>
+            <th>Hours</th><th>Remark</th><th><span class="sr">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="records-body"></tbody>
+      </table>
+      <p class="empty" id="records-empty" hidden>No records match the current filters.</p>
+    </div>
+  </section>
+
+  <section id="tab-staff" hidden>
+    <div class="card">
+      <form id="staff-form" class="form-row" autocomplete="off">
+        <label>Name<input type="text" id="s-name" maxlength="60" required></label>
+        <label>Role / department (optional)<input type="text" id="s-role" maxlength="60"></label>
+        <button type="submit" class="primary">Add staff</button>
+      </form>
+    </div>
+    <div class="card">
+      <ul class="list" id="staff-list"></ul>
+    </div>
+  </section>
+</main>
+
+<dialog id="edit-dialog" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <h2 id="edit-title">Edit record</h2>
+    <p class="muted" id="edit-who"></p>
+    <label>Clock in<input type="datetime-local" id="e-in" required></label>
+    <label>Clock out (leave blank if still clocked in)<input type="datetime-local" id="e-out"></label>
+    <label>Remark (optional)<input type="text" id="e-remark" maxlength="200"></label>
+    <p class="hint" id="edit-error" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" id="e-cancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var KEY = "attendance.v1";
+  var TABS = ["today", "daily", "calendar", "summary", "records", "staff"];
+
+  var state = load();
+  var drafts = new Map();      // staffId -> unsent remark text on the Today tab
+  var editingId = null;
+  var lastDay = dateKey(Date.now());
+  var toastTimer = null;
+  var cal = { y: new Date().getFullYear(), m: new Date().getMonth(), day: dateKey(Date.now()) };
+
+  // ---------- small helpers ----------
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function dateKey(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+  function localInput(ms) {
+    var d = new Date(ms);
+    return dateKey(ms) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  function parseLocal(v) {
+    if (!v) return null;
+    var t = new Date(v).getTime();
+    return isNaN(t) ? null : t;
+  }
+  function fmtTime(ms) {
+    return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  function fmtHours(ms) {
+    if (ms < 0) ms = 0;
+    var m = Math.round(ms / 60000);
+    return Math.floor(m / 60) + "h " + pad(m % 60) + "m";
+  }
+  function findStaff(id) {
+    for (var i = 0; i < state.staff.length; i++) if (state.staff[i].id === id) return state.staff[i];
+    return null;
+  }
+  function openRecord(staffId) {
+    for (var i = 0; i < state.records.length; i++) {
+      var r = state.records[i];
+      if (r.staffId === staffId && r.outTime == null) return r;
+    }
+    return null;
+  }
+  function durationOf(r, now) { return (r.outTime == null ? now : r.outTime) - r.inTime; }
+  function todayMs(staffId, today, now) {
+    return state.records
+      .filter(function (r) { return r.staffId === staffId && r.date === today; })
+      .reduce(function (sum, r) { return sum + durationOf(r, now); }, 0);
+  }
+
+  // ---------- storage ----------
+  function storage() {
+    try { return window.localStorage; } catch (e) { return null; }
+  }
+  function validStaff(s) {
+    return s && typeof s.id === "string" && typeof s.name === "string" && s.name.trim() !== "";
+  }
+  function validRecord(r) {
+    return r && typeof r.id === "string" && typeof r.staffId === "string" &&
+      typeof r.inTime === "number" && (r.outTime === null || typeof r.outTime === "number");
+  }
+  function load() {
+    var empty = { staff: [], records: [] };
+    try {
+      var ls = storage();
+      var raw = ls && ls.getItem(KEY);
+      if (!raw) return empty;
+      var d = JSON.parse(raw);
+      return {
+        staff: (Array.isArray(d.staff) ? d.staff : []).filter(validStaff).map(function (s) {
+          return { id: s.id, name: s.name.trim(), role: typeof s.role === "string" ? s.role : "" };
+        }),
+        records: (Array.isArray(d.records) ? d.records : []).filter(validRecord).map(function (r) {
+          return {
+            id: r.id,
+            staffId: r.staffId,
+            date: typeof r.date === "string" ? r.date : dateKey(r.inTime),
+            inTime: r.inTime,
+            outTime: r.outTime,
+            remark: typeof r.remark === "string" ? r.remark : ""
+          };
+        })
+      };
+    } catch (e) {
+      return empty;
+    }
+  }
+  function save() {
+    try {
+      var ls = storage();
+      if (ls) ls.setItem(KEY, JSON.stringify(state));
+    } catch (e) {
+      toast("Could not save to browser storage. Export a CSV to keep a copy.", true);
+    }
+  }
+
+  // ---------- feedback ----------
+  function toast(msg, isError) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.className = "show" + (isError ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = ""; }, 2800);
+  }
+  function commit(msg) {
+    save();
+    render();
+    if (msg) toast(msg);
+  }
+
+  // ---------- actions: Today tab ----------
+  function clockIn(staffId) {
+    var s = findStaff(staffId);
+    if (!s) return;
+    if (openRecord(staffId)) return toast(s.name + " is already clocked in.", true);
+    var now = Date.now();
+    state.records.push({
+      id: uid(), staffId: staffId, date: dateKey(now), inTime: now, outTime: null,
+      remark: (drafts.get(staffId) || "").trim()
+    });
+    drafts.delete(staffId);
+    commit(s.name + " clocked in at " + fmtTime(now) + ".");
+  }
+  function clockOut(staffId) {
+    var s = findStaff(staffId);
+    var r = openRecord(staffId);
+    if (!s || !r) return toast((s ? s.name : "This person") + " is not clocked in.", true);
+    var now = Date.now();
+    var extra = (drafts.get(staffId) || "").trim();
+    r.outTime = now;
+    if (extra) r.remark = r.remark ? r.remark + " | " + extra : extra;
+    drafts.delete(staffId);
+    commit(s.name + " clocked out at " + fmtTime(now) + ".");
+  }
+
+  function renderToday() {
+    var list = $("today-list");
+    list.textContent = "";
+    var now = Date.now(), today = dateKey(now);
+    var inCount = 0, doneCount = 0;
+
+    if (!state.staff.length) {
+      list.appendChild(el("li", "empty", "No staff yet. Add people on the Staff tab."));
+    }
+
+    state.staff.forEach(function (s) {
+      var open = openRecord(s.id);
+      var todays = state.records
+        .filter(function (r) { return r.staffId === s.id && r.date === today; })
+        .sort(function (a, b) { return a.inTime - b.inTime; });
+      if (open) inCount++;
+      else if (todays.length) doneCount++;
+
+      var li = el("li", "row");
+
+      var who = el("div", "who");
+      who.appendChild(el("div", "name", s.name));
+      if (s.role) who.appendChild(el("div", "muted", s.role));
+
+      var info = el("div", "info");
+      var badge;
+      if (open) badge = el("span", "badge in", "In");
+      else if (todays.length) badge = el("span", "badge out", "Out");
+      else badge = el("span", "badge out", "Not in yet");
+      info.appendChild(badge);
+      info.appendChild(el("div", "muted", open
+        ? "Clocked in at " + fmtTime(open.inTime)
+        : (todays.length ? "Last clock-out " + fmtTime(todays[todays.length - 1].outTime) : "Not clocked in today")));
+      var live = el("div", "muted", "Today: " + fmtHours(todayMs(s.id, today, now)));
+      live.dataset.liveStaff = s.id;
+      info.appendChild(live);
+      if (open && open.date !== today) {
+        info.appendChild(el("div", "warn", "Still clocked in since " + open.date + ". Fix it on the Records tab."));
+      }
+
+      var actions = el("div", "actions");
+      var remark = el("input", "remark");
+      remark.type = "text";
+      remark.maxLength = 200;
+      remark.placeholder = "Remark (optional)";
+      remark.setAttribute("aria-label", "Remark for " + s.name);
+      remark.dataset.staff = s.id;
+      remark.value = drafts.get(s.id) || "";
+
+      var bIn = el("button", "primary", "Clock in");
+      bIn.type = "button";
+      bIn.dataset.action = "in";
+      bIn.dataset.staff = s.id;
+      bIn.disabled = !!open;
+
+      var bOut = el("button", null, "Clock out");
+      bOut.type = "button";
+      bOut.dataset.action = "out";
+      bOut.dataset.staff = s.id;
+      bOut.disabled = !open;
+
+      actions.appendChild(remark);
+      actions.appendChild(bIn);
+      actions.appendChild(bOut);
+
+      li.appendChild(who);
+      li.appendChild(info);
+      li.appendChild(actions);
+      list.appendChild(li);
+    });
+
+    $("stat-in").textContent = inCount;
+    $("stat-done").textContent = doneCount;
+    $("stat-total").textContent = state.staff.length;
+  }
+
+  // ---------- Records tab ----------
+  function filteredRecords() {
+    var sid = $("f-staff").value, from = $("f-from").value, to = $("f-to").value;
+    return state.records
+      .filter(function (r) {
+        return (!sid || r.staffId === sid) &&
+          (!from || r.date >= from) &&
+          (!to || r.date <= to);
+      })
+      .sort(function (a, b) { return b.inTime - a.inTime; });
+  }
+  function renderFilterStaff() {
+    var sel = $("f-staff");
+    var prev = sel.value;
+    sel.textContent = "";
+    sel.appendChild(el("option", null, "All staff"));
+    sel.firstChild.value = "";
+    state.staff.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (s) {
+      var o = el("option", null, s.name);
+      o.value = s.id;
+      sel.appendChild(o);
+    });
+    sel.value = findStaff(prev) ? prev : "";
+  }
+  function renderRecords() {
+    var rows = filteredRecords(), body = $("records-body"), now = Date.now();
+    body.textContent = "";
+    var total = 0;
+    rows.forEach(function (r) {
+      var s = findStaff(r.staffId);
+      var tr = el("tr");
+      total += durationOf(r, now);
+      tr.appendChild(el("td", null, r.date));
+      tr.appendChild(el("td", null, s ? s.name : "(removed staff)"));
+      tr.appendChild(el("td", null, fmtTime(r.inTime)));
+      tr.appendChild(r.outTime == null
+        ? el("td", "open-flag", "Still in")
+        : el("td", null, fmtTime(r.outTime)));
+      tr.appendChild(el("td", null, fmtHours(durationOf(r, now))));
+      tr.appendChild(el("td", "remark-cell", r.remark || "—"));
+
+      var act = el("td");
+      var bEdit = el("button", null, "Edit");
+      bEdit.type = "button";
+      bEdit.dataset.edit = r.id;
+      var bDel = el("button", "danger", "Delete");
+      bDel.type = "button";
+      bDel.dataset.del = r.id;
+      bDel.style.marginLeft = "6px";
+      act.appendChild(bEdit);
+      act.appendChild(bDel);
+      tr.appendChild(act);
+      body.appendChild(tr);
+    });
+    $("records-empty").hidden = rows.length > 0;
+    $("records-summary").textContent = rows.length + " record" + (rows.length === 1 ? "" : "s") +
+      " · total " + fmtHours(total);
+  }
+  function openEdit(id) {
+    var r = state.records.find(function (x) { return x.id === id; });
+    if (!r) return;
+    var s = findStaff(r.staffId);
+    editingId = id;
+    $("edit-who").textContent = (s ? s.name : "(removed staff)") + " · " + r.date;
+    $("e-in").value = localInput(r.inTime);
+    $("e-out").value = r.outTime == null ? "" : localInput(r.outTime);
+    $("e-remark").value = r.remark || "";
+    $("edit-error").textContent = "";
+    $("edit-dialog").showModal();
+  }
+  function deleteRecord(id) {
+    if (!confirm("Delete this attendance record? This cannot be undone.")) return;
+    state.records = state.records.filter(function (r) { return r.id !== id; });
+    commit("Record deleted.");
+  }
+  function csvField(v) {
+    var s = String(v == null ? "" : v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // stop spreadsheet formula injection
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  function exportCsv() {
+    var rows = filteredRecords(), now = Date.now();
+    if (!rows.length) return toast("Nothing to export.", true);
+    var lines = [["Date", "Staff", "Role", "Clock in", "Clock out", "Hours", "Remark"].map(csvField).join(",")];
+    rows.forEach(function (r) {
+      var s = findStaff(r.staffId) || {};
+      lines.push([
+        r.date,
+        s.name || "(removed staff)",
+        s.role || "",
+        dateKey(r.inTime) + " " + fmtTime(r.inTime),
+        r.outTime == null ? "" : dateKey(r.outTime) + " " + fmtTime(r.outTime),
+        (durationOf(r, now) / 3600000).toFixed(2),
+        r.remark || ""
+      ].map(csvField).join(","));
+    });
+    var blob = new Blob(["﻿" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "attendance-" + dateKey(now) + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast("Exported " + rows.length + " record" + (rows.length === 1 ? "" : "s") + ".");
+  }
+
+  // ---------- Staff tab ----------
+  function renderStaffList() {
+    var ul = $("staff-list");
+    ul.textContent = "";
+    if (!state.staff.length) {
+      ul.appendChild(el("li", "empty", "No staff added yet."));
+      return;
+    }
+    state.staff.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (s) {
+      var n = state.records.filter(function (r) { return r.staffId === s.id; }).length;
+      var li = el("li", "row");
+      var who = el("div", "who");
+      who.appendChild(el("div", "name", s.name));
+      if (s.role) who.appendChild(el("div", "muted", s.role));
+      var actions = el("div", "actions");
+      actions.appendChild(el("span", "muted", n + " record" + (n === 1 ? "" : "s")));
+      var btn = el("button", "danger", "Remove");
+      btn.type = "button";
+      btn.dataset.removeStaff = s.id;
+      actions.appendChild(btn);
+      li.appendChild(who);
+      li.appendChild(actions);
+      ul.appendChild(li);
+    });
+  }
+  function removeStaff(id) {
+    var s = findStaff(id);
+    if (!s) return;
+    var n = state.records.filter(function (r) { return r.staffId === id; }).length;
+    if (!confirm('Remove "' + s.name + '" and their ' + n + ' attendance record(s)? This cannot be undone.')) return;
+    state.staff = state.staff.filter(function (x) { return x.id !== id; });
+    state.records = state.records.filter(function (r) { return r.staffId !== id; });
+    drafts.delete(id);
+    commit(s.name + " removed.");
+  }
+
+  // ---------- shared helpers for the analysis views ----------
+  function ymd(y, m, d) { return dateKey(new Date(y, m, d).getTime()); }
+  function keyLabel(key) {
+    var p = key.split("-");
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString([], { weekday: "short", year: "numeric", month: "short", day: "numeric" });
+  }
+  function sortedStaff() {
+    return state.staff.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+  function recordsOn(staffId, key) {
+    return state.records
+      .filter(function (r) { return r.staffId === staffId && r.date === key; })
+      .sort(function (a, b) { return a.inTime - b.inTime; });
+  }
+
+  // ---------- daily attendance dashboard ----------
+  function renderDaily() {
+    var dateInput = $("d-date");
+    if (!dateInput.value) dateInput.value = dateKey(Date.now());
+    var key = dateInput.value, now = Date.now();
+    var future = key > dateKey(now);
+    var staffCount = state.staff.length;
+    var body = $("daily-body");
+    body.textContent = "";
+    var present = 0, open = 0, total = 0;
+
+    if (!staffCount) {
+      var empty = el("tr");
+      var td = el("td", "empty", "No staff yet. Add people on the Staff tab.");
+      td.colSpan = 6;
+      empty.appendChild(td);
+      body.appendChild(empty);
+    }
+
+    sortedStaff().forEach(function (s) {
+      var recs = recordsOn(s.id, key);
+      var hrs = recs.reduce(function (sum, r) { return sum + durationOf(r, now); }, 0);
+      var isOpen = recs.some(function (r) { return r.outTime == null; });
+      if (recs.length) present++;
+      if (isOpen) open++;
+      total += hrs;
+
+      var tr = el("tr");
+      var nameTd = el("td");
+      nameTd.appendChild(el("div", "name", s.name));
+      if (s.role) nameTd.appendChild(el("div", "muted", s.role));
+      tr.appendChild(nameTd);
+
+      var statusTd = el("td");
+      if (isOpen) statusTd.appendChild(el("span", "badge in", "Clocked in"));
+      else if (recs.length) statusTd.appendChild(el("span", "badge in", "Present"));
+      else if (future) statusTd.appendChild(el("span", "badge out", "Upcoming"));
+      else statusTd.appendChild(el("span", "badge out", "Absent"));
+      tr.appendChild(statusTd);
+
+      tr.appendChild(el("td", null, recs.length ? fmtTime(recs[0].inTime) : "—"));
+      var last = recs[recs.length - 1];
+      tr.appendChild(el("td", isOpen ? "open-flag" : null,
+        !recs.length ? "—" : (isOpen ? "Still in" : fmtTime(last.outTime))));
+      tr.appendChild(el("td", null, String(recs.length)));
+      tr.appendChild(el("td", null, fmtHours(hrs)));
+      body.appendChild(tr);
+    });
+
+    $("d-present").textContent = present + " / " + staffCount;
+    $("d-absent").textContent = future ? 0 : staffCount - present;
+    $("d-open").textContent = open;
+    $("d-hours").textContent = fmtHours(total);
+  }
+
+  // ---------- monthly employee calendar ----------
+  function renderCalendar() {
+    var sel = $("c-staff"), prev = sel.value;
+    sel.textContent = "";
+    sortedStaff().forEach(function (s) {
+      var o = el("option", null, s.name);
+      o.value = s.id;
+      sel.appendChild(o);
+    });
+    if (findStaff(prev)) sel.value = prev;
+    else if (sel.options.length) sel.value = sel.options[0].value;
+
+    var sid = sel.value, now = Date.now(), today = dateKey(now);
+    $("cal-empty").hidden = state.staff.length > 0;
+    var label = new Date(cal.y, cal.m, 1).toLocaleDateString([], { month: "long", year: "numeric" });
+    $("c-month-label").textContent = label;
+
+    var grid = $("cal-grid");
+    grid.textContent = "";
+    for (var i = 0; i < 7; i++) {
+      // 2024-01-07 was a Sunday, so this yields Sun..Sat in the user's locale
+      grid.appendChild(el("div", "cal-head", new Date(2024, 0, 7 + i).toLocaleDateString([], { weekday: "short" })));
+    }
+    var firstDow = new Date(cal.y, cal.m, 1).getDay();
+    var days = new Date(cal.y, cal.m + 1, 0).getDate();
+    for (var b = 0; b < firstDow; b++) grid.appendChild(el("div"));
+
+    var monthMs = 0, presentDays = 0;
+    for (var d = 1; d <= days; d++) {
+      var key = ymd(cal.y, cal.m, d);
+      var dow = new Date(cal.y, cal.m, d).getDay();
+      var weekend = dow === 0 || dow === 6;
+      var hrs = sid ? todayMs(sid, key, now) : 0;
+      var worked = !!sid && recordsOn(sid, key).length > 0;
+      monthMs += hrs;
+      if (worked) presentDays++;
+
+      var cell = el("button", "day");
+      cell.type = "button";
+      cell.dataset.day = key;
+      if (weekend) cell.classList.add("weekend");
+      if (worked) cell.classList.add("present");
+      if (key === today) cell.classList.add("today");
+      if (key > today) cell.classList.add("future");
+      if (key === cal.day) cell.classList.add("selected");
+      cell.setAttribute("aria-label", keyLabel(key) + (worked ? ", worked " + fmtHours(hrs) : ", no attendance"));
+      cell.appendChild(el("span", "num", String(d)));
+      var hrsText = "";
+      if (worked) hrsText = fmtHours(hrs);
+      else if (key <= today && !weekend) hrsText = "Absent";
+      cell.appendChild(el("span", "hrs", hrsText));
+      grid.appendChild(cell);
+    }
+
+    $("cal-month-total").textContent = presentDays + " day(s) present · " + fmtHours(monthMs) + " total in " + label;
+    renderCalDetail(sid, cal.day);
+  }
+  function renderCalDetail(sid, key) {
+    var box = $("cal-detail");
+    box.textContent = "";
+    if (!sid || !key) {
+      box.appendChild(el("p", "muted", "Select a day to see its sessions."));
+      return;
+    }
+    var s = findStaff(sid), now = Date.now(), recs = recordsOn(sid, key);
+    box.appendChild(el("div", "name", keyLabel(key) + " · " + (s ? s.name : "")));
+    if (!recs.length) {
+      box.appendChild(el("p", "muted", "No attendance recorded."));
+      return;
+    }
+    var ul = el("ul", "list");
+    recs.forEach(function (r) {
+      var li = el("li", "row");
+      li.appendChild(el("div", null, fmtTime(r.inTime) + " – " + (r.outTime == null ? "still in" : fmtTime(r.outTime))));
+      li.appendChild(el("div", "muted", fmtHours(durationOf(r, now)) + (r.remark ? " · " + r.remark : "")));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    var total = recs.reduce(function (sum, r) { return sum + durationOf(r, now); }, 0);
+    box.appendChild(el("p", "hint", "Total for the day: " + fmtHours(total)));
+  }
+  function shiftMonth(delta) {
+    var d = new Date(cal.y, cal.m + delta, 1);
+    cal.y = d.getFullYear();
+    cal.m = d.getMonth();
+    cal.day = null;
+    renderCalendar();
+  }
+
+  // ---------- total-hours summaries ----------
+  function summaryRange() {
+    var now = new Date(), y = now.getFullYear(), m = now.getMonth(), p = $("s-period").value;
+    if (p === "month") return { from: ymd(y, m, 1), to: ymd(y, m + 1, 0) };
+    if (p === "last") return { from: ymd(y, m - 1, 1), to: ymd(y, m, 0) };
+    if (p === "ytd") return { from: ymd(y, 0, 1), to: dateKey(now.getTime()) };
+    if (p === "custom") return { from: $("s-from").value, to: $("s-to").value };
+    return { from: "", to: "" };
+  }
+  function renderSummary() {
+    var period = $("s-period").value;
+    $("s-custom").hidden = period !== "custom";
+    var range = summaryRange(), now = Date.now();
+    if (period === "all") $("s-range").textContent = "All recorded attendance.";
+    else $("s-range").textContent = "From " + (range.from || "the beginning") + " to " + (range.to || "the present") + ".";
+
+    var rows = sortedStaff().map(function (s) {
+      var recs = state.records.filter(function (r) {
+        return r.staffId === s.id && (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to);
+      });
+      var days = {}, dayCount = 0;
+      recs.forEach(function (r) { if (!days[r.date]) { days[r.date] = true; dayCount++; } });
+      return {
+        name: s.name,
+        role: s.role,
+        days: dayCount,
+        sessions: recs.length,
+        hours: recs.reduce(function (sum, r) { return sum + durationOf(r, now); }, 0),
+        open: recs.filter(function (r) { return r.outTime == null; }).length
+      };
+    });
+    var max = rows.reduce(function (m, x) { return Math.max(m, x.hours); }, 0);
+    var t = { days: 0, sessions: 0, hours: 0, open: 0, withHours: 0 };
+    rows.forEach(function (x) {
+      t.days += x.days; t.sessions += x.sessions; t.hours += x.hours; t.open += x.open;
+      if (x.hours > 0) t.withHours++;
+    });
+
+    var body = $("summary-body");
+    body.textContent = "";
+    if (!rows.length) {
+      var tr0 = el("tr");
+      var td0 = el("td", "empty", "No staff yet. Add people on the Staff tab.");
+      td0.colSpan = 7;
+      tr0.appendChild(td0);
+      body.appendChild(tr0);
+    }
+    rows.forEach(function (x) {
+      var tr = el("tr");
+      var nameTd = el("td");
+      nameTd.appendChild(el("div", "name", x.name));
+      if (x.role) nameTd.appendChild(el("div", "muted", x.role));
+      tr.appendChild(nameTd);
+      tr.appendChild(el("td", null, String(x.days)));
+      tr.appendChild(el("td", null, String(x.sessions)));
+      tr.appendChild(el("td", null, fmtHours(x.hours)));
+      tr.appendChild(el("td", null, x.days ? fmtHours(x.hours / x.days) : "—"));
+      tr.appendChild(el("td", x.open ? "open-flag" : null, String(x.open)));
+      var barTd = el("td");
+      var bar = el("div", "bar");
+      var fill = el("span");
+      fill.style.width = (max ? Math.round(x.hours / max * 100) : 0) + "%";
+      bar.appendChild(fill);
+      barTd.appendChild(bar);
+      tr.appendChild(barTd);
+      body.appendChild(tr);
+    });
+
+    var foot = $("summary-foot");
+    foot.textContent = "";
+    if (rows.length) {
+      var ft = el("tr");
+      ["Total", String(t.days), String(t.sessions), fmtHours(t.hours),
+        t.days ? fmtHours(t.hours / t.days) : "—", String(t.open), ""].forEach(function (txt) {
+        ft.appendChild(el("td", null, txt));
+      });
+      foot.appendChild(ft);
+    }
+    $("s-total").textContent = fmtHours(t.hours);
+    $("s-avg").textContent = t.days ? fmtHours(t.hours / t.days) : "—";
+    $("s-people").textContent = t.withHours + " / " + rows.length;
+  }
+
+  // ---------- rendering & tabs ----------
+  function render() {
+    renderToday();
+    renderDaily();
+    renderCalendar();
+    renderSummary();
+    renderFilterStaff();
+    renderRecords();
+    renderStaffList();
+  }
+  function showTab(name) {
+    TABS.forEach(function (t) { $("tab-" + t).hidden = t !== name; });
+    document.querySelectorAll("nav button[data-tab]").forEach(function (b) {
+      if (b.dataset.tab === name) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
+  }
+  function tick() {
+    var now = Date.now();
+    var d = new Date(now);
+    $("clock").textContent = d.toLocaleDateString([], { weekday: "long", year: "numeric", month: "short", day: "numeric" }) +
+      " · " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    var today = dateKey(now);
+    if (today !== lastDay) { lastDay = today; render(); return; }
+    if (!$("tab-daily").hidden) renderDaily();
+    document.querySelectorAll("[data-live-staff]").forEach(function (node) {
+      node.textContent = "Today: " + fmtHours(todayMs(node.dataset.liveStaff, today, now));
+    });
+  }
+
+  // ---------- event wiring (delegated, so re-renders don't need rebinding) ----------
+  document.querySelectorAll("nav button[data-tab]").forEach(function (b) {
+    b.addEventListener("click", function () { showTab(b.dataset.tab); });
+  });
+
+  $("today-list").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-action]");
+    if (!b || b.disabled) return;
+    if (b.dataset.action === "in") clockIn(b.dataset.staff);
+    else clockOut(b.dataset.staff);
+  });
+  $("today-list").addEventListener("input", function (e) {
+    if (e.target.matches("input.remark")) drafts.set(e.target.dataset.staff, e.target.value);
+  });
+
+  ["f-staff", "f-from", "f-to"].forEach(function (id) {
+    $(id).addEventListener("change", renderRecords);
+  });
+  $("f-clear").addEventListener("click", function () {
+    $("f-staff").value = "";
+    $("f-from").value = "";
+    $("f-to").value = "";
+    renderRecords();
+  });
+  $("export-btn").addEventListener("click", exportCsv);
+
+  $("records-body").addEventListener("click", function (e) {
+    var edit = e.target.closest("button[data-edit]");
+    var del = e.target.closest("button[data-del]");
+    if (edit) openEdit(edit.dataset.edit);
+    else if (del) deleteRecord(del.dataset.del);
+  });
+
+  $("edit-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var r = state.records.find(function (x) { return x.id === editingId; });
+    if (!r) { $("edit-dialog").close(); return; }
+    var inMs = parseLocal($("e-in").value);
+    var outVal = $("e-out").value;
+    var outMs = outVal ? parseLocal(outVal) : null;
+    var err = $("edit-error");
+    if (inMs == null) { err.textContent = "Enter a valid clock-in time."; return; }
+    if (outVal && (outMs == null || outMs <= inMs)) { err.textContent = "Clock out must be after clock in."; return; }
+    if (outMs == null && state.records.some(function (x) {
+      return x.staffId === r.staffId && x.id !== r.id && x.outTime == null;
+    })) { err.textContent = "This person already has another open record."; return; }
+    r.inTime = inMs;
+    r.outTime = outMs;
+    r.date = dateKey(inMs);
+    r.remark = $("e-remark").value.trim();
+    $("edit-dialog").close();
+    commit("Record updated.");
+  });
+  $("e-cancel").addEventListener("click", function () { $("edit-dialog").close(); });
+
+  $("d-date").addEventListener("change", renderDaily);
+  $("d-today").addEventListener("click", function () {
+    $("d-date").value = dateKey(Date.now());
+    renderDaily();
+  });
+
+  $("c-staff").addEventListener("change", renderCalendar);
+  $("c-prev").addEventListener("click", function () { shiftMonth(-1); });
+  $("c-next").addEventListener("click", function () { shiftMonth(1); });
+  $("c-today").addEventListener("click", function () {
+    var n = new Date();
+    cal.y = n.getFullYear();
+    cal.m = n.getMonth();
+    cal.day = dateKey(n.getTime());
+    renderCalendar();
+  });
+  $("cal-grid").addEventListener("click", function (e) {
+    var c = e.target.closest("button[data-day]");
+    if (c) { cal.day = c.dataset.day; renderCalendar(); }
+  });
+
+  $("s-period").addEventListener("change", renderSummary);
+  ["s-from", "s-to"].forEach(function (id) { $(id).addEventListener("change", renderSummary); });
+
+  $("staff-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("s-name").value.trim();
+    var role = $("s-role").value.trim();
+    if (!name) return toast("Enter a name.", true);
+    if (state.staff.some(function (s) { return s.name.toLowerCase() === name.toLowerCase(); })) {
+      return toast("That name is already on the list.", true);
+    }
+    state.staff.push({ id: uid(), name: name, role: role });
+    $("staff-form").reset();
+    commit(name + " added.");
+    $("s-name").focus();
+  });
+  $("staff-list").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-remove-staff]");
+    if (b) removeStaff(b.dataset.removeStaff);
+  });
+
+  // ---------- start ----------
+  showTab("today");
+  render();
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
